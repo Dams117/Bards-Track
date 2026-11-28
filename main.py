@@ -163,8 +163,8 @@ def verifier_reponse(donnees: PropositionJoueur, db: Session = Depends(get_db)):
     vrai_jeu = db.query(Jeu).filter(Jeu.id == piste_du_jour.jeu_id).first()
 
     if reponses_equivalentes(donnees.proposition, vrai_jeu.titre):
-        return {"victoire": True, "message": "Eh beh voila tu vois quand tu veux !", "titre": vrai_jeu.titre}
-    reponse = {"victoire": False, "message": "Bah non c'est pas ça l'idiot du village réessaie !"}
+        return {"victoire": True, "message": "Bien joué, c'est la bonne réponse !", "titre": vrai_jeu.titre}
+    reponse = {"victoire": False, "message": "Ce n'est pas le bon jeu, réessaie."}
     if donnees.dernier_essai:
         reponse["titre"] = vrai_jeu.titre
     return reponse

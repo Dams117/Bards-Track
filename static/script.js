@@ -44,7 +44,7 @@ async function initialiserJeu() {
             dataList.appendChild(option);
         });
     } catch (error) {
-        document.getElementById("message-resultat").innerHTML = "❌ Impossible de se connecter à l'API.";
+        document.getElementById("message-resultat").innerHTML = "Impossible de joindre le serveur. Réessaie dans un instant.";
     }
 }
 
@@ -67,10 +67,10 @@ function chargerSauvegarde() {
             
             const messageDiv = document.getElementById("message-resultat");
             if (sauvegarde.victoire) {
-                messageDiv.innerHTML = `<span style="color: #7c5cff;">T'as déjà trouvé mon pauvre casse toi et reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #7c5cff;">Tu as déjà trouvé le jeu du jour. Reviens demain !</span>`;
                 ouvrirRideaux(sauvegarde.titre, true, true);
             } else {
-                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Haha looser t'as perdu tu vas chialer ? Casse toi et reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Partie terminée pour aujourd'hui. Reviens demain !</span>`;
                 ouvrirRideaux(sauvegarde.titre, true, false);
             }
         }
@@ -219,7 +219,7 @@ document.getElementById("btn-valider").addEventListener("click", async () => {
 
         if (resultat.victoire) {
             partieTerminee = true;
-            messageDiv.innerHTML = `<span style="color: #7c5cff;">🎉 ${resultat.message}</span>`;
+            messageDiv.innerHTML = `<span style="color: #7c5cff;">${resultat.message}</span>`;
             if (player) player.pauseVideo();
             input.disabled = true;
             document.getElementById("btn-valider").disabled = true;
@@ -235,7 +235,7 @@ document.getElementById("btn-valider").addEventListener("click", async () => {
             
             if (tentatives >= MAX_TENTATIVES) {
                 partieTerminee = true;
-                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Bouboubou t'as pas trouver t'es vraiment trop nul reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Perdu ! Reviens demain pour un nouveau défi.</span>`;
                 input.disabled = true;
                 document.getElementById("btn-valider").disabled = true;
                 if (player) player.pauseVideo();
@@ -245,7 +245,7 @@ document.getElementById("btn-valider").addEventListener("click", async () => {
                 // On laisse le temps de voir la 5e case se remplir avant d'ouvrir
                 setTimeout(() => ouvrirRideaux(resultat.titre, false, false), 700);
             } else {
-                messageDiv.innerHTML = `<span style="color: #ff4d6d;">❌ ${resultat.message}</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">${resultat.message}</span>`;
                 afficherEssais(true);
                 sauvegarderProgression(false);
             }
