@@ -7,6 +7,7 @@ let musiqueDuJour = null;
 let tentatives = 0;
 const MAX_TENTATIVES = 5;
 let partieTerminee = false;
+let essais = []; // Les propositions ratées, affichées dans les cases sous le titre
 let ytApiPrete = false; // Permet de savoir si le script Google est chargé
 
 // --- 1. INITIALISATION DE LA PAGE ---
@@ -31,8 +32,19 @@ async function initialiserJeu() {
         // C. On prévient le lecteur YouTube qu'on a reçu la musique
         essayerCreerLecteur();
 
+        // D. On va chercher la liste de tous les jeux
+        const resJeux = await fetch(`${API_URL}/liste-jeux`);
+        const listeJeux = await resJeux.json();
+        
+        // E. On remplit la balise <datalist> invisible
+        const dataList = document.getElementById("liste-jeux-options");
+        listeJeux.forEach(jeu => {
+            const option = document.createElement("option");
+            option.value = jeu;
+            dataList.appendChild(option);
+        });
     } catch (error) {
-        document.getElementById("message-resultat").innerHTML = "Impossible de se connecter à l'API.";
+        document.getElementById("message-resultat").innerHTML = "❌ Impossible de se connecter à l'API.";
     }
 }
 
@@ -44,8 +56,10 @@ function chargerSauvegarde() {
     if (sauvegarde && sauvegarde.id_piste === musiqueDuJour.id_piste) {
         tentatives = sauvegarde.tentatives;
         partieTerminee = sauvegarde.partieTerminee;
-        
+        essais = Array.isArray(sauvegarde.essais) ? sauvegarde.essais : [];
+
         document.getElementById("texte-compteur").innerText = `Essais : ${tentatives} / ${MAX_TENTATIVES}`;
+        afficherEssais(false);
         
         if (partieTerminee) {
             document.getElementById("input-jeu").disabled = true;
@@ -53,9 +67,11 @@ function chargerSauvegarde() {
             
             const messageDiv = document.getElementById("message-resultat");
             if (sauvegarde.victoire) {
-                messageDiv.innerHTML = `<span style="color: #4CAF50;">T'as déjà trouvé mon pauvre casse toi et reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #7c5cff;">T'as déjà trouvé mon pauvre casse toi et reviens demain !</span>`;
+                ouvrirRideaux(sauvegarde.titre, true, true);
             } else {
-                messageDiv.innerHTML = `<span style="color: #f44336;">Haha looser t'as perdu tu vas chialer ? Casse toi et reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Haha looser t'as perdu tu vas chialer ? Casse toi et reviens demain !</span>`;
+                ouvrirRideaux(sauvegarde.titre, true, false);
             }
         }
     } else {
@@ -64,14 +80,64 @@ function chargerSauvegarde() {
     }
 }
 
-function sauvegarderProgression(victoire) {
+function sauvegarderProgression(victoire, titre) {
     const etatActuel = {
         id_piste: musiqueDuJour.id_piste,
         tentatives: tentatives,
         partieTerminee: partieTerminee,
-        victoire: victoire
+        victoire: victoire,
+        titre: titre || null,
+        essais: essais
     };
     localStorage.setItem("vgm_blindtest_sauvegarde", JSON.stringify(etatActuel));
+}
+
+// --- LES RIDEAUX : en fin de partie, les deux panneaux s'écartent ---
+// victoire = true : carte "Tu as trouvé le jeu" ; false : carte "C'était..."
+function ouvrirRideaux(titre, instantane, victoire) {
+    const scene = document.getElementById("scene");
+
+    if (victoire) {
+        const nbEssais = tentatives + 1; // tentatives ne compte que les échecs
+        document.getElementById("revelation-kicker").textContent = "Tu as trouvé le jeu";
+        document.getElementById("revelation-titre").textContent = titre || "Bravo !";
+        document.getElementById("revelation-details").textContent =
+            nbEssais === 1 ? "Trouvé du premier coup." : `Trouvé en ${nbEssais} essais.`;
+    } else {
+        scene.classList.add("perdu");
+        document.getElementById("revelation-kicker").textContent = "Pas cette fois. C'était…";
+        document.getElementById("revelation-titre").textContent = titre || "Le jeu du jour";
+        document.getElementById("revelation-details").textContent = "5 essais, aucun dans le mille.";
+    }
+
+    if (instantane) {
+        // Retour sur la page : pas d'animation, on affiche directement l'état final
+        scene.classList.add("sans-anim", "gagne");
+        requestAnimationFrame(() => requestAnimationFrame(() => scene.classList.remove("sans-anim")));
+    } else {
+        scene.classList.add("gagne");
+    }
+}
+
+// --- LES CASES D'ESSAIS ---
+// animerDernier : fait glisser la case qui vient d'être remplie
+function afficherEssais(animerDernier) {
+    const cases = document.querySelectorAll("#liste-essais li");
+    cases.forEach((li, i) => {
+        li.className = "";
+        li.textContent = "";
+        if (i < essais.length) {
+            li.classList.add("rate");
+            const texte = document.createElement("span");
+            texte.textContent = essais[i]; // textContent : pas d'injection HTML possible
+            li.appendChild(texte);
+            li.title = essais[i];
+            if (animerDernier && i === essais.length - 1) li.classList.add("ajout");
+        } else {
+            li.removeAttribute("title");
+            if (i === essais.length && !partieTerminee) li.classList.add("suivant");
+        }
+    });
 }
 
 // --- 2. GESTION DU LECTEUR YOUTUBE INVISIBLE ---
@@ -128,49 +194,70 @@ document.getElementById("btn-valider").addEventListener("click", async () => {
     if (partieTerminee) return;
 
     const input = document.getElementById("input-jeu");
-    const proposition = input.value;
+    const proposition = input.value.trim();
+    const messageDiv = document.getElementById("message-resultat");
 
     if (!proposition) return;
+
+    // Même jeu déjà tenté : on ne gaspille pas un essai
+    if (essais.some(e => e.toLowerCase() === proposition.toLowerCase())) {
+        messageDiv.innerHTML = `<span style="color: #86868f;">Tu as déjà essayé celui-là.</span>`;
+        input.value = "";
+        return;
+    }
+
+    const dernierEssai = tentatives + 1 >= MAX_TENTATIVES;
 
     try {
         const res = await fetch(`${API_URL}/verifier-reponse`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ proposition: proposition })
+            body: JSON.stringify({ proposition: proposition, dernier_essai: dernierEssai })
         });
 
         const resultat = await res.json();
-        const messageDiv = document.getElementById("message-resultat");
 
         if (resultat.victoire) {
             partieTerminee = true;
-            messageDiv.innerHTML = `<span style="color: #4CAF50;"> ${resultat.message}</span>`;
+            messageDiv.innerHTML = `<span style="color: #7c5cff;">🎉 ${resultat.message}</span>`;
             if (player) player.pauseVideo();
             input.disabled = true;
             document.getElementById("btn-valider").disabled = true;
             
-            sauvegarderProgression(true);
+            const titre = resultat.titre || proposition;
+            sauvegarderProgression(true, titre);
+            ouvrirRideaux(titre, false, true);
         } else {
             tentatives++;
+            essais.push(proposition);
             document.getElementById("texte-compteur").innerText = `Essais : ${tentatives} / ${MAX_TENTATIVES}`;
             input.value = ""; // On vide le champ
             
             if (tentatives >= MAX_TENTATIVES) {
                 partieTerminee = true;
-                messageDiv.innerHTML = `<span style="color: #f44336;">Bouboubou t'as pas trouver t'es vraiment trop nul reviens demain !</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">Bouboubou t'as pas trouver t'es vraiment trop nul reviens demain !</span>`;
                 input.disabled = true;
                 document.getElementById("btn-valider").disabled = true;
                 if (player) player.pauseVideo();
-                
-                sauvegarderProgression(false);
+
+                afficherEssais(true);
+                sauvegarderProgression(false, resultat.titre);
+                // On laisse le temps de voir la 5e case se remplir avant d'ouvrir
+                setTimeout(() => ouvrirRideaux(resultat.titre, false, false), 700);
             } else {
-                messageDiv.innerHTML = `<span style="color: #f44336;"> ${resultat.message}</span>`;
+                messageDiv.innerHTML = `<span style="color: #ff4d6d;">❌ ${resultat.message}</span>`;
+                afficherEssais(true);
                 sauvegarderProgression(false);
             }
         }
     } catch (error) {
         console.error(error);
     }
+});
+
+// Entrée dans le champ = clic sur Valider
+document.getElementById("input-jeu").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btn-valider").click();
 });
 
 // --- 4. GESTION DE LA BARRE DE PROGRESSION ---
@@ -195,8 +282,8 @@ function mettreAJourBarre() {
             document.getElementById("temps-actuel").innerText = formatTemps(currentTime);
             document.getElementById("temps-total").innerText = formatTemps(duration);
             
-            // L'EFFET MAGIQUE : On remplit la barre en rouge au fur et à mesure !
-            barre.style.background = `linear-gradient(to right, #ff0000 ${pourcentage}%, #334155 ${pourcentage}%)`;
+            // On remplit la barre au fur et à mesure (couleur gérée par le CSS)
+            barre.style.setProperty("--progres", pourcentage + "%");
         }
     }
 }
@@ -210,9 +297,10 @@ document.getElementById("barre-lecture").addEventListener("input", (e) => {
         
         player.seekTo(nouveauTemps, true);
         document.getElementById("temps-actuel").innerText = formatTemps(nouveauTemps);
-        e.target.style.background = `linear-gradient(to right, #ff0000 ${pourcentage}%, #334155 ${pourcentage}%)`;
+        e.target.style.setProperty("--progres", pourcentage + "%");
     }
 });
 
 // On lance la machine
+afficherEssais(false);
 initialiserJeu();

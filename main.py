@@ -64,6 +64,11 @@ def get_db():
 
 class PropositionJoueur(BaseModel):
     proposition: str
+    # Envoyé à True par le site au 5e essai : si c'est raté, on révèle la
+    # réponse pour l'écran de défaite. Le serveur ne sait pas qui joue, donc
+    # ce n'est pas un vrai verrou : c'est le même niveau de protection que le
+    # reste de l'anti-triche (tout se passe côté navigateur).
+    dernier_essai: bool = False
 
 
 # --- NORMALISATION ET COMPARAISON DES RÉPONSES ---
@@ -158,9 +163,11 @@ def verifier_reponse(donnees: PropositionJoueur, db: Session = Depends(get_db)):
     vrai_jeu = db.query(Jeu).filter(Jeu.id == piste_du_jour.jeu_id).first()
 
     if reponses_equivalentes(donnees.proposition, vrai_jeu.titre):
-        return {"victoire": True, "message": "Eh beh voila tu vois quand tu veux !"}
-    else:
-        return {"victoire": False, "message": "Bah non c'est pas ça l'idiot du village réessaie !"}
+        return {"victoire": True, "message": "Eh beh voila tu vois quand tu veux !", "titre": vrai_jeu.titre}
+    reponse = {"victoire": False, "message": "Bah non c'est pas ça l'idiot du village réessaie !"}
+    if donnees.dernier_essai:
+        reponse["titre"] = vrai_jeu.titre
+    return reponse
 
 
 # --- LE SITE STATIQUE ---

@@ -4,78 +4,117 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bard's Track</title>
+
+    <!-- Animation d'ouverture : une seule fois par jour. On pose la classe
+         "intro" avant le premier affichage pour que les panneaux démarrent
+         hors de l'écran, sans clignotement. -->
+    <script>
+    (function () {
+        try {
+            var d = new Date();
+            var jour = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+            var reduit = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (!reduit && localStorage.getItem("bt_intro_jour") !== jour) {
+                localStorage.setItem("bt_intro_jour", jour);
+                document.documentElement.classList.add("intro");
+            }
+        } catch (e) { /* stockage indisponible : pas d'intro, ce n'est pas grave */ }
+    })();
+    </script>
+
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
 
-        <!-- Petit emblème façon rosace de luth, pour ancrer le thème "barde" -->
-        <div class="emblem" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="38" height="38">
-                <defs>
-                    <linearGradient id="gradRosace" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#fbbf24"/>
-                        <stop offset="100%" stop-color="#ef4444"/>
-                    </linearGradient>
-                </defs>
-                <circle cx="32" cy="32" r="29" fill="none" stroke="url(#gradRosace)" stroke-width="1.4"/>
-                <circle cx="32" cy="32" r="21" fill="none" stroke="url(#gradRosace)" stroke-width="1"/>
-                <circle cx="32" cy="32" r="4" fill="url(#gradRosace)"/>
-                <g stroke="url(#gradRosace)" stroke-width="1">
-                    <line x1="32" y1="9" x2="32" y2="18"/>
-                    <line x1="32" y1="46" x2="32" y2="55"/>
-                    <line x1="9" y1="32" x2="18" y2="32"/>
-                    <line x1="46" y1="32" x2="55" y2="32"/>
-                    <line x1="15.5" y1="15.5" x2="21.5" y2="21.5"/>
-                    <line x1="42.5" y1="42.5" x2="48.5" y2="48.5"/>
-                    <line x1="48.5" y1="15.5" x2="42.5" y2="21.5"/>
-                    <line x1="21.5" y1="42.5" x2="15.5" y2="48.5"/>
-                </g>
-            </svg>
+<main class="scene" id="scene">
+
+    <!-- DESSOUS : la carte révélée à la victoire (vide tant que le jeu n'est pas trouvé) -->
+    <section class="revelation" id="revelation" aria-live="polite">
+        <div class="carte-cadre">
+            <div class="carte">
+                <p class="revelation-kicker" id="revelation-kicker">Tu as trouvé le jeu</p>
+                <h2 class="revelation-titre" id="revelation-titre"></h2>
+                <p class="revelation-details" id="revelation-details"></p>
+                <p class="revelation-details">Un nouveau défi t'attend demain.</p>
+            </div>
         </div>
+    </section>
 
-        <h1>Bard's Track</h1>
-        <p>Écoute l'extrait et devine le jeu !</p>
-        <p id="badge-jour" class="badge-jour"></p>
+    <!-- PANNEAU BAS-DROITE : les commandes du jeu -->
+    <div class="panneau panneau-b">
+        <div class="panneau-fond"></div>
+        <div class="zone-controles">
+            <div class="lecteur">
+                <button id="btn-play" disabled>⏳</button>
+                <button id="btn-pause" aria-label="Pause">
+                    <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+            </div>
 
-        <!-- La zone de contrôle de la musique -->
-        <div class="lecteur">
-            <button id="btn-play" disabled>⏳</button>
-            <button id="btn-pause">
-                <svg viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-            </button>
+            <div class="zone-jeu">
+                <input list="liste-jeux-options" id="input-jeu" placeholder="Nom du jeu..." autocomplete="off">
+                <datalist id="liste-jeux-options">
+                    <!-- Le JavaScript viendra remplir cette liste -->
+                </datalist>
+                <button id="btn-valider">Valider</button>
+            </div>
+
+            <p id="texte-compteur" class="visuellement-cache" aria-live="polite">Essais : 0 / 5</p>
+            <div id="message-resultat"></div>
         </div>
-
-        <!-- La barre de progression type YouTube -->
-        <div class="progression">
-            <span id="temps-actuel">0:00</span>
-            <input type="range" id="barre-lecture" value="0" min="0" max="100" step="0.1">
-            <span id="temps-total">0:00</span>
-        </div>
-
-        <div class="separateur" aria-hidden="true">
-            <span></span>
-            <span class="separateur-glyphe">◆</span>
-            <span></span>
-        </div>
-
-        <!-- La vraie barre de recherche avec autocomplétion -->
-        <div class="zone-jeu">
-            <input id="input-jeu" placeholder="Commence à taper le nom du jeu..." autocomplete="off">
-            <button id="btn-valider">Valider</button>
-        </div>
-
-        <p id="texte-compteur">Essais : 0 / 5</p>
-        <div id="message-resultat"></div>
     </div>
 
-    <!-- LE SECRET : Le conteneur YouTube caché -->
-    <div id="youtube-cache">
-        <div id="lecteur-yt"></div>
+    <!-- PANNEAU HAUT-GAUCHE : le titre (par-dessus l'autre, bout arrondi) -->
+    <div class="panneau panneau-a">
+        <div class="panneau-fond"></div>
+        <header class="entete-jeu">
+            <div class="marque">
+                <svg class="logo-icone" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 9h10a4 4 0 0 1 4 4.2l-.3 3a2.3 2.3 0 0 1-4 1.5l-1.2-1.4a1.4 1.4 0 0 0-1-.5h-4.9a1.4 1.4 0 0 0-1 .5l-1.2 1.4a2.3 2.3 0 0 1-4-1.5l-.3-3A4 4 0 0 1 7 9z"/>
+                    <circle cx="16" cy="12.1" r="0.9" class="logo-icone-trou"/>
+                    <circle cx="18.1" cy="14.2" r="0.9" class="logo-icone-trou"/>
+                    <rect x="6.2" y="12" width="3.2" height="1.1" class="logo-icone-trou"/>
+                    <rect x="7.4" y="10.8" width="1.1" height="3.4" class="logo-icone-trou"/>
+                </svg>
+                <h1>Bard's Track</h1>
+            </div>
+            <p class="sous-titre">Écoute l'extrait et devine le jeu.</p>
+            <p id="badge-jour" class="badge-jour"></p>
+
+            <!-- Les 5 cases d'essais : vides au départ, remplies à chaque mauvaise réponse -->
+            <ol class="essais" id="liste-essais" aria-label="Tes essais">
+                <li></li><li></li><li></li><li></li><li></li>
+            </ol>
+        </header>
     </div>
 
-    <!-- Chargement de l'API YouTube et de notre script -->
-    <script src="https://www.youtube.com/iframe_api"></script>
-    <script src="script.js"></script>
+    <!-- LA BARRE DE PROGRESSION : posée sur la jointure entre les deux panneaux -->
+    <div class="barre-diagonale">
+        <span id="temps-actuel" class="temps temps-debut">0:00</span>
+        <input type="range" id="barre-lecture" value="0" min="0" max="100" step="0.1" aria-label="Position dans l'extrait">
+        <span id="temps-total" class="temps temps-fin">0:00</span>
+    </div>
+
+</main>
+
+<!-- Déclenche l'entrée des panneaux (si l'intro du jour n'a pas encore été vue) -->
+<script>
+(function () {
+    var h = document.documentElement;
+    if (!h.classList.contains("intro")) return;
+    requestAnimationFrame(function () {
+        requestAnimationFrame(function () { h.classList.remove("intro"); });
+    });
+    setTimeout(function () { h.classList.remove("intro"); }, 3000);
+})();
+</script>
+
+<!-- LE SECRET : Le conteneur YouTube caché (inchangé) -->
+<div id="youtube-cache">
+    <div id="lecteur-yt"></div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="script.js"></script>
 </body>
 </html>

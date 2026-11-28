@@ -1,349 +1,412 @@
-/* Polices : Cinzel (gravée, façon enseigne de taverne) pour le titre,
-   Poppins pour tout le reste de l'interface — deux rôles bien distincts. */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Poppins:wght@400;600;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Sora:wght@400;500;600&display=swap');
 
 :root {
-    --nuit: #0b1220;
-    --panneau: #1e293b;
-    --or: #fbbf24;
-    --braise: #ef4444;
-    --texte: #f8fafc;
-    --texte-att: #94a3b8;
-    --liseré-or: rgba(251, 191, 36, 0.28);
+    --fond: #0a0a0f;
+    --panneau: #1a1a24;
+    --panneau-b: #121219;
+    --bordure: #2a2a34;
+    --texte: #f2f2f5;
+    --texte-att: #86868f;
+    --accent: #7c5cff;
+    --accent-hover: #6a4ce0;
+    --erreur: #ff4d6d;
+
+    /* Hauteur de la scène (jamais en dessous de 620px pour que tout tienne) */
+    --H: max(100vh, 620px);
+    --duree: 0.95s;
+    --courbe: cubic-bezier(0.65, 0, 0.35, 1);
+}
+@supports (height: 100dvh) {
+    :root { --H: max(100dvh, 620px); }
 }
 
-* {
-    box-sizing: border-box;
-}
-
+* { box-sizing: border-box; }
+html, body { margin: 0; }
 body {
-    font-family: 'Poppins', sans-serif;
+    font-family: 'Sora', sans-serif;
+    background: var(--fond);
     color: var(--texte);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    margin: 0;
-    padding: 32px 20px;
-    position: relative;
     overflow-x: hidden;
-
-    /* Le fond n'est plus une couleur plate : une portée de musique très
-       discrète en texture, plus une lueur chaude qui monte derrière le
-       titre, comme une torche dans une taverne. */
-    background-color: var(--nuit);
-    background-image:
-        radial-gradient(ellipse 700px 500px at 50% 10%, rgba(251, 191, 36, 0.16), transparent 65%),
-        repeating-linear-gradient(
-            to bottom,
-            rgba(148, 163, 184, 0.09) 0px, rgba(148, 163, 184, 0.09) 1px, transparent 1px, transparent 9px,
-            rgba(148, 163, 184, 0.09) 9px, rgba(148, 163, 184, 0.09) 10px, transparent 10px, transparent 19px,
-            rgba(148, 163, 184, 0.09) 19px, rgba(148, 163, 184, 0.09) 20px, transparent 20px, transparent 29px,
-            rgba(148, 163, 184, 0.09) 29px, rgba(148, 163, 184, 0.09) 30px, transparent 30px, transparent 39px,
-            rgba(148, 163, 184, 0.09) 39px, rgba(148, 163, 184, 0.09) 40px, transparent 40px, transparent 150px
-        );
-    background-attachment: fixed;
 }
+p { margin: 0; }
 
-/* Deux halos flous dans les coins pour donner de la profondeur à l'espace
-   vide autour de la carte, dans les mêmes teintes que le dégradé du titre. */
-body::before,
-body::after {
-    content: "";
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(90px);
-    z-index: 0;
-    pointer-events: none;
-}
-
-body::before {
-    width: 460px;
-    height: 460px;
-    top: -140px;
-    left: -130px;
-    background: radial-gradient(circle, rgba(239, 68, 68, 0.28), transparent 70%);
-}
-
-body::after {
-    width: 520px;
-    height: 520px;
-    bottom: -190px;
-    right: -150px;
-    background: radial-gradient(circle, rgba(251, 191, 36, 0.24), transparent 70%);
-}
-
-.container {
+/* =====================================================================
+   LA SCENE ET SA GEOMETRIE
+   La jointure entre les deux panneaux passe toujours par le centre de la
+   scène, donc les deux moitiés ont la même surface.
+   - Écran large : la jointure est inclinée (haut vers la droite).
+   - Écran vertical (mobile) : la jointure est presque horizontale.
+   ===================================================================== */
+.scene {
     position: relative;
-    z-index: 1;
-    background-color: var(--panneau);
-    padding: 40px;
-    border-radius: 20px;
-    border: 1px solid var(--liseré-or);
-    box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.55),
-        0 0 70px rgba(239, 68, 68, 0.06);
     width: 100%;
-    max-width: 450px;
-    text-align: center;
-}
+    height: var(--H);
+    overflow: hidden;
 
-/* Un filet intérieur pour un effet "panneau gravé" plutôt qu'une simple boîte plate */
-.container::before {
-    content: "";
-    position: absolute;
-    inset: 8px;
-    border: 1px solid rgba(251, 191, 36, 0.10);
-    border-radius: 13px;
-    pointer-events: none;
+    --ang: atan2(calc(var(--H) * 0.4), var(--H));      /* inclinaison */
+    --rot-barre: calc(var(--ang) - 90deg);
+    --long-barre: calc(var(--H) * 0.6);
 }
-
-/* --- L'EMBLÈME (petite rosace façon luth de barde) --- */
-.emblem {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 4px;
-}
-
-.emblem svg {
-    animation: tourner-lentement 50s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .emblem svg {
-        animation: none;
+@media (max-aspect-ratio: 1/1) {
+    .scene {
+        --ang: atan2(calc(var(--H) * 0.28), 100vw);
+        --rot-barre: calc(-1 * var(--ang));
+        --long-barre: calc(100vw * 0.7 / cos(var(--ang)));
     }
 }
 
-@keyframes tourner-lentement {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+/* ---------- Les panneaux ---------- */
+.panneau {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    transition: transform var(--duree) var(--courbe);
 }
+.panneau-fond { position: absolute; }
+
+/* Écran large */
+.panneau-a .panneau-fond {
+    top: 0; bottom: 0; left: -70vw; right: 50%;
+    background: var(--panneau);
+    border-radius: 0 24px 24px 0;               /* le bout légèrement arrondi */
+    transform-origin: 100% 50%;
+    transform: skewX(calc(-1 * var(--ang)));
+}
+.panneau-b .panneau-fond {
+    top: 0; bottom: 0; left: calc(50% - 24px); right: -70vw;
+    background: var(--panneau-b);
+    transform-origin: 0 50%;
+    transform: skewX(calc(-1 * var(--ang)));
+}
+
+/* Écran vertical */
+@media (max-aspect-ratio: 1/1) {
+    .panneau-a .panneau-fond {
+        top: -70vh; bottom: 50%; left: 0; right: 0;
+        border-radius: 0 0 24px 24px;
+        transform-origin: 50% 100%;
+        transform: skewY(calc(-1 * var(--ang)));
+    }
+    .panneau-b .panneau-fond {
+        top: calc(50% - 24px); bottom: -70vh; left: 0; right: 0;
+        border-radius: 0;
+        transform-origin: 50% 0;
+        transform: skewY(calc(-1 * var(--ang)));
+    }
+}
+
+/* ---------- Contenu du panneau A (titre) ---------- */
+.entete-jeu {
+    position: absolute;
+    left: clamp(28px, 7vw, 130px);
+    top: 12%;
+    max-width: 40%;
+    text-align: left;
+}
+.marque { display: flex; align-items: center; gap: 12px; }
+.logo-icone { width: clamp(26px, 2.6vw, 38px); height: auto; fill: var(--accent); flex-shrink: 0; }
+.logo-icone-trou { fill: var(--panneau); }
 
 h1 {
-    font-family: 'Cinzel', serif;
-    margin-top: 0;
-    background: linear-gradient(to right, var(--or), var(--braise));
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    font-family: 'Space Grotesk', sans-serif;
     font-weight: 700;
-    letter-spacing: 1px;
-    font-size: 2.35rem;
-    margin-bottom: 6px;
+    font-size: clamp(2.1rem, 3.9vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    margin: 0;
 }
-
-p {
-    color: var(--texte-att);
-    font-size: 0.95rem;
-    margin-bottom: 18px;
-}
-
+.sous-titre { color: var(--texte-att); font-size: 1rem; margin: 14px 0 18px; }
 .badge-jour {
     display: inline-block;
-    padding: 5px 16px;
-    border: 1px solid var(--liseré-or);
-    border-radius: 20px;
-    color: var(--or);
+    font-family: 'Space Grotesk', sans-serif;
     font-size: 0.8rem;
-    font-weight: 600;
-    margin-bottom: 22px;
-    min-height: 1em;
+    font-weight: 500;
+    color: var(--accent);
+    border: 1px solid var(--bordure);
+    padding: 3px 12px;
+    border-radius: 20px;
+    min-height: 1.5em;
 }
+.badge-jour:empty { visibility: hidden; }
 
-/* --- LES BOUTONS (inchangé) --- */
-button {
-    padding: 12px 20px;
-    margin: 5px;
-    border-radius: 8px;
-    border: none;
-    font-family: 'Poppins', sans-serif;
-    font-weight: 600;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: transform 0.1s, opacity 0.2s;
-}
-
-button:hover:not(:disabled) {
-    transform: translateY(-2px);
-    opacity: 0.9;
-}
-
-button:active:not(:disabled) {
-    transform: translateY(1px);
-}
-
-button:disabled {
-    background-color: #475569 !important;
-    color: #94a3b8 !important;
-    cursor: not-allowed;
-    transform: none;
-}
-
-/* --- LES BOUTONS MUSICAUX (STYLE SPOTIFY, inchangé) --- */
-.lecteur {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-bottom: 25px;
-}
-
-#btn-play, #btn-pause {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+/* ---------- Les cases d'essais (sous le titre) ---------- */
+.essais {
+    list-style: none;
+    margin: 28px 0 0;
     padding: 0;
-    margin: 0;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    width: min(380px, 100%);
+    display: grid;
+    gap: 8px;
+}
+.essais li {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    color: var(--texte);
+    white-space: nowrap;
+    overflow: hidden;
+}
+.essais li span { overflow: hidden; text-overflow: ellipsis; }
+.essais li.rate {
+    border-color: rgba(255, 77, 109, 0.35);
+    background: rgba(255, 77, 109, 0.06);
+}
+.essais li.rate::before {
+    content: "✕";
+    color: var(--erreur);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+/* La case du prochain essai est légèrement mise en avant */
+.essais li.suivant { border-color: var(--accent); }
+.essais li.ajout { animation: case-remplie 0.35s ease; }
+@keyframes case-remplie {
+    from { transform: translateX(-6px); opacity: 0.4; }
+    to   { transform: none; opacity: 1; }
 }
 
-#btn-play {
-    background-color: #1db954;
-    color: white;
+.visuellement-cache {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 
-#btn-pause {
-    background-color: #334155;
-    color: white;
+/* ---------- Contenu du panneau B (commandes) ---------- */
+.zone-controles {
+    position: absolute;
+    right: clamp(28px, 7vw, 130px);
+    bottom: 11%;
+    width: min(400px, 36vw);
+    pointer-events: auto;
 }
 
-#btn-play svg {
-    margin-left: 3px;
+button {
+    font-family: 'Sora', sans-serif;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.05s;
 }
+button:active:not(:disabled) { transform: scale(0.96); }
+button:disabled {
+    background-color: var(--bordure) !important;
+    color: var(--texte-att) !important;
+    cursor: not-allowed;
+}
+
+.lecteur { display: flex; gap: 14px; margin-bottom: 22px; }
+#btn-play, #btn-pause {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    display: flex; justify-content: center; align-items: center;
+    padding: 0;
+}
+#btn-play { background-color: var(--accent); color: var(--fond); }
+#btn-play:hover:not(:disabled) { background-color: var(--accent-hover); }
+#btn-pause { background-color: transparent; color: var(--texte); border: 1px solid var(--bordure); }
+#btn-pause:hover { border-color: var(--accent); color: var(--accent); }
+
+.zone-jeu { display: flex; gap: 10px; margin-bottom: 16px; }
+#input-jeu {
+    flex: 1;
+    min-width: 0;
+    padding: 13px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--bordure);
+    background-color: var(--fond);
+    color: var(--texte);
+    font-family: 'Sora', sans-serif;
+    font-size: 0.95rem;
+    transition: border-color 0.15s;
+}
+#input-jeu:focus { outline: none; border-color: var(--accent); }
+#input-jeu::placeholder { color: var(--texte-att); }
+#input-jeu:disabled { opacity: 0.5; cursor: not-allowed; }
 
 #btn-valider {
-    background-color: #3b82f6;
-    color: white;
-    width: 100%;
-    margin-left: 0;
-    margin-right: 0;
-    margin-top: 15px;
-    padding: 14px;
-}
-
-/* --- SÉPARATEUR ENTRE LE LECTEUR ET LA ZONE DE RÉPONSE --- */
-.separateur {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 26px 0 22px;
-}
-
-.separateur span {
-    flex: 1;
-    height: 1px;
-    background: linear-gradient(to right, transparent, var(--liseré-or), transparent);
-}
-
-.separateur .separateur-glyphe {
-    flex: none;
-    height: auto;
-    background: none;
-    color: var(--or);
-    font-size: 0.75rem;
-}
-
-/* --- LA BARRE DE RECHERCHE --- */
-.zone-jeu {
-    margin-top: 0;
-    margin-bottom: 20px;
-}
-
-#input-jeu {
-    width: 100%;
-    padding: 14px;
+    background-color: var(--accent);
+    color: var(--fond);
+    padding: 0 22px;
     border-radius: 8px;
-    border: 2px solid #334155;
-    background-color: var(--nuit);
-    color: white;
-    font-family: 'Poppins', sans-serif;
-    font-size: 1rem;
-    box-sizing: border-box;
-    transition: border-color 0.2s;
+    font-size: 0.95rem;
+}
+#btn-valider:hover:not(:disabled) { background-color: var(--accent-hover); }
+
+#texte-compteur {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: var(--texte-att);
+    margin-bottom: 8px;
+}
+#message-resultat { font-weight: 600; font-size: 0.95rem; min-height: 26px; }
+
+/* ---------- Écran vertical : positions du contenu ---------- */
+@media (max-aspect-ratio: 1/1) {
+    .entete-jeu { left: 7%; right: 7%; top: 6%; max-width: none; }
+    h1 { font-size: clamp(1.7rem, 8vw, 2.3rem); }
+    .sous-titre { margin: 10px 0 12px; font-size: 0.92rem; }
+    .essais { margin-top: 14px; width: 100%; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .essais li { height: 32px; font-size: 0.8rem; padding: 0 10px; gap: 7px; }
+    .zone-controles {
+        left: 7%; right: 7%; width: auto;
+        bottom: max(3.5%, env(safe-area-inset-bottom));
+    }
+    .lecteur { justify-content: center; margin-bottom: 16px; }
+    #btn-play, #btn-pause { width: 54px; height: 54px; }
+    .zone-jeu { margin-bottom: 12px; }
+    #texte-compteur { text-align: center; margin-bottom: 4px; }
+    #message-resultat { text-align: center; min-height: 22px; }
 }
 
-input:focus {
+/* =====================================================================
+   LA BARRE DE PROGRESSION, POSEE SUR LA JOINTURE
+   ===================================================================== */
+.barre-diagonale {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: var(--long-barre);
+    z-index: 3;
+    transform: translate(-50%, -50%) rotate(var(--rot-barre));
+    transition: opacity 0.4s ease 0.7s;
+}
+/* Les durées restent à l'endroit malgré la rotation de la barre */
+.temps {
+    position: absolute;
+    top: 50%;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.78rem;
+    color: var(--texte-att);
+    white-space: nowrap;
+}
+.temps-debut { right: 100%; transform: translate(-18px, -50%) rotate(calc(-1 * var(--rot-barre))); }
+.temps-fin   { left: 100%;  transform: translate(18px, -50%)  rotate(calc(-1 * var(--rot-barre))); }
+
+#barre-lecture {
+    display: block;
+    width: 100%;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
     outline: none;
-    border-color: #38bdf8;
+    --progres: 0%;
+}
+#barre-lecture::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--accent) var(--progres), var(--bordure) var(--progres));
+}
+#barre-lecture::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px; height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--fond);
+    transition: transform 0.1s;
+}
+#barre-lecture:hover::-webkit-slider-thumb { transform: scale(1.25); }
+#barre-lecture::-moz-range-track { height: 4px; border-radius: 2px; background: var(--bordure); }
+#barre-lecture::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+#barre-lecture::-moz-range-thumb {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--fond);
 }
 
-input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+/* =====================================================================
+   LA CARTE REVELEE (sous les panneaux)
+   ===================================================================== */
+.revelation {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.6s ease 0.45s, visibility 0s linear 0.45s;
+}
+.carte-cadre {
+    width: 100%;
+    max-width: 540px;
+    background: var(--bordure);
+    clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+    padding: 1.5px;
+    transform: scale(0.95);
+    transition: transform 0.8s var(--courbe) 0.4s;
+}
+.carte {
+    background: var(--panneau);
+    clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+    padding: 46px 40px;
+    text-align: center;
+}
+.revelation-kicker {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 500;
+    font-size: 0.9rem;
+    color: var(--accent);
+    margin-bottom: 16px;
+}
+.revelation-titre {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.8rem, 4.6vw, 2.9rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin: 0 0 20px;
+}
+.revelation-details { color: var(--texte-att); font-size: 0.95rem; }
+.scene.perdu .revelation-kicker { color: var(--erreur); }
+.scene.perdu .carte-cadre { background: rgba(255, 77, 109, 0.45); }
+.revelation-details + .revelation-details { margin-top: 4px; }
+
+/* =====================================================================
+   ETATS : intro du jour et victoire
+   ===================================================================== */
+html.intro .panneau-a { transform: translateX(-102%); }
+html.intro .panneau-b { transform: translateX(102%); }
+html.intro .barre-diagonale { opacity: 0; }
+
+.scene.gagne .panneau-a { transform: translateX(-102%); }
+.scene.gagne .panneau-b { transform: translateX(102%); }
+.scene.gagne .barre-diagonale { opacity: 0; pointer-events: none; transition-delay: 0s; transition-duration: 0.25s; }
+.scene.gagne .zone-controles { pointer-events: none; }
+.scene.gagne .revelation { opacity: 1; visibility: visible; }
+.scene.gagne .carte-cadre { transform: none; }
+
+/* Retour sur le site après victoire : on affiche directement l'état final */
+.scene.sans-anim, .scene.sans-anim * { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .panneau, .carte-cadre { transition-duration: 0.01s; }
+    .revelation { transition-delay: 0s; }
 }
 
-/* Focus clavier visible, pour l'accessibilité */
-button:focus-visible,
-input:focus-visible {
-    outline: 2px solid var(--or);
+a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
-/* --- TEXTES DYNAMIQUES --- */
-#texte-compteur {
-    font-weight: 600;
-    color: var(--texte);
-    background-color: #334155;
-    padding: 8px 15px;
-    border-radius: 20px;
-    display: inline-block;
-    margin-bottom: 15px;
-}
-
-#message-resultat {
-    font-weight: 600;
-    font-size: 1.1rem;
-    min-height: 30px;
-}
-
-/* ON CACHE YOUTUBE (position au lieu de display:none, sinon l'API YouTube boude) */
+/* LECTEUR YOUTUBE CACHE (inchangé) */
 #youtube-cache {
     position: absolute;
     top: -9999px;
     left: -9999px;
     width: 100px;
     height: 100px;
-}
-
-/* --- LA BARRE DE PROGRESSION (STYLE YOUTUBE, inchangé) --- */
-.progression {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 0;
-    font-size: 0.85rem;
-    color: var(--texte-att);
-}
-
-#barre-lecture {
-    flex-grow: 1;
-    -webkit-appearance: none;
-    appearance: none;
-    height: 4px;
-    background: #334155;
-    border-radius: 2px;
-    outline: none;
-    padding: 0;
-    margin: 0;
-    cursor: pointer;
-    border: none;
-}
-
-#barre-lecture::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #ff0000;
-    cursor: pointer;
-    transition: transform 0.1s;
-}
-
-#barre-lecture:hover::-webkit-slider-thumb {
-    transform: scale(1.3);
 }
